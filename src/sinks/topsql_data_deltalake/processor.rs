@@ -10,6 +10,10 @@ use vector_lib::event::{Event, LogEvent};
 use vector_lib::sink::StreamSink;
 
 use crate::common::aliyun_sts::AliyunRoleCredentialsProvider;
+use crate::common::deltalake_metrics::{
+    count_nested_events, emit_processing_error, emit_timeout_drop, emit_write_error,
+    emit_write_success_sized, events_byte_size,
+};
 use crate::common::deltalake_writer::{
     is_stale_delta_log_error, DeltaLakeWriter, DeltaTableConfig, WriteConfig,
 };
@@ -359,6 +363,7 @@ impl TopSQLDeltaLakeSink {
 
             loop {
                 let can_retry = retry_on_failure && retry_count < MAX_ROUTE_RESOLUTION_RETRIES;
+                let batch_count = count_nested_events(&pending_events);
                 let retry_snapshot = can_retry.then(|| pending_events.clone());
                 match self.process_events(pending_events).await {
                     Ok(()) => break,
@@ -371,6 +376,11 @@ impl TopSQLDeltaLakeSink {
                                     retry_count
                                 );
                             }
+                            emit_processing_error(
+                                batch_count,
+                                "route_or_batch_failed",
+                                "Dropped TopSQL data batch after processing failure",
+                            );
                             break;
                         };
                         retry_count += 1;
@@ -417,13 +427,23 @@ impl TopSQLDeltaLakeSink {
 
         for (writer_key, mut events) in table_events {
             self.add_schema_info(&mut events, &writer_key.table_name);
-            if let Err(e) = self.write_table_events(&writer_key, events).await {
-                error!(
-                    "Failed to write events to table {} at {}: {}",
-                    writer_key.table_name,
-                    writer_key.table_path.display(),
-                    e
-                );
+            let count = events.len();
+            let byte_size = events_byte_size(&events);
+            match self.write_table_events(&writer_key, events).await {
+                Ok(()) => emit_write_success_sized(count, byte_size),
+                Err(e) => {
+                    error!(
+                        "Failed to write events to table {} at {}: {}",
+                        writer_key.table_name,
+                        writer_key.table_path.display(),
+                        e
+                    );
+                    emit_write_error(
+                        count,
+                        "delta_write_failed",
+                        "Failed to write TopSQL data events to Delta Lake",
+                    );
+                }
             }
         }
 
@@ -699,7 +719,13 @@ impl StreamSink<Event> for TopSQLDeltaLakeSink {
                 Err(tokio::sync::mpsc::error::TrySendError::Full(restored_events)) => {
                     if should_drop_on_full {
                         // Timeout exceeded, drop the data
+                        let dropped = count_nested_events(&restored_events);
                         error!("Channel full and timeout exceeded, dropping events");
+                        emit_timeout_drop(
+                            dropped,
+                            "channel_full_timeout",
+                            "Dropped TopSQL data events because write channel was full past max delay",
+                        );
                         cur_cached_size = 0;
                         events_cache = vec![];
                     } else {
@@ -719,10 +745,16 @@ impl StreamSink<Event> for TopSQLDeltaLakeSink {
 
         // When the input stream ends, try to send any remaining cached events
         if !events_cache.is_empty() {
+            let dropped = count_nested_events(&events_cache);
             // Send remaining events, wait if channel is full
-            if let Err(_) = tx.send(events_cache).await {
+            if tx.send(events_cache).await.is_err() {
                 // Receiver closed, log error
                 error!("Channel closed when flushing remaining events, dropping events");
+                emit_write_error(
+                    dropped,
+                    "channel_closed",
+                    "Dropped TopSQL data events because write channel was closed",
+                );
             }
         }
 

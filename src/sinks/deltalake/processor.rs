@@ -9,6 +9,7 @@ use vector_lib::event::Event;
 use vector_lib::sink::StreamSink;
 
 use crate::common::aliyun_sts::AliyunRoleCredentialsProvider;
+use crate::common::deltalake_metrics::{emit_processing_error, emit_write_error, emit_write_success};
 use crate::common::deltalake_writer::{
     is_stale_delta_log_error, DeltaLakeWriter, DeltaTableConfig, WriteConfig,
 };
@@ -81,10 +82,23 @@ impl DeltaLakeSink {
                     "Rejected Delta Lake write for unsafe table name '{}': must be a single path segment without '..' or separators",
                     table_name
                 );
+                emit_processing_error(
+                    table_events.len(),
+                    "unsafe_table_name",
+                    "Rejected Delta Lake write for unsafe table name",
+                );
                 continue;
             }
-            if let Err(e) = self.write_table_events(&table_name, table_events).await {
-                error!("Failed to write events to table {}: {}", table_name, e);
+            match self.write_table_events(&table_name, table_events).await {
+                Ok(written) => emit_write_success(&written),
+                Err((events, e)) => {
+                    error!("Failed to write events to table {}: {}", table_name, e);
+                    emit_write_error(
+                        events.len(),
+                        "delta_write_failed",
+                        "Failed to write events to Delta Lake table",
+                    );
+                }
             }
         }
 
@@ -92,16 +106,16 @@ impl DeltaLakeSink {
     }
 
     /// Write events to a specific table, evicting and reopening the writer once on stale log errors.
+    ///
+    /// On success returns the written events (for telemetry). On failure returns the original
+    /// events plus the error so callers can emit drop/error metrics with the correct count.
     async fn write_table_events(
         &self,
         table_name: &str,
         events: Vec<Event>,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        match self
-            .write_table_events_once(table_name, &events)
-            .await
-        {
-            Ok(()) => Ok(()),
+    ) -> Result<Vec<Event>, (Vec<Event>, Box<dyn std::error::Error + Send + Sync>)> {
+        match self.write_table_events_once(table_name, &events).await {
+            Ok(()) => Ok(events),
             Err(e) if is_stale_delta_log_error(&e.to_string()) => {
                 warn!(
                     "Stale Delta log for table {}, evicting cached writer and retrying once: {}",
@@ -109,9 +123,12 @@ impl DeltaLakeSink {
                 );
                 self.writers.lock().await.remove(table_name);
                 tokio::time::sleep(Duration::from_millis(200)).await;
-                self.write_table_events_once(table_name, &events).await
+                match self.write_table_events_once(table_name, &events).await {
+                    Ok(()) => Ok(events),
+                    Err(e) => Err((events, e)),
+                }
             }
-            Err(e) => Err(e),
+            Err(e) => Err((events, e)),
         }
     }
 
