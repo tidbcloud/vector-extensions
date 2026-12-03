@@ -6,6 +6,7 @@ use std::time::Duration;
 use futures::{stream::BoxStream, StreamExt};
 use tokio::sync::mpsc;
 use tokio::sync::Mutex;
+use tracing::Instrument;
 use vector_lib::event::{Event, LogEvent};
 use vector_lib::sink::StreamSink;
 
@@ -279,6 +280,9 @@ pub struct TopSQLDeltaLakeSink {
     keyspace_route_resolver: Option<PdKeyspaceResolver>,
     writers: Arc<Mutex<HashMap<WriterKey, DeltaLakeWriter>>>,
     tx: Arc<mpsc::Sender<Vec<Vec<Event>>>>,
+    /// Taken once in [`StreamSink::run`] so the writer task inherits the sink tracing span
+    /// (needed for `component_id` / `component_kind` on `vector_component_*` metrics).
+    rx: Arc<Mutex<Option<mpsc::Receiver<Vec<Vec<Event>>>>>>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -299,7 +303,7 @@ impl TopSQLDeltaLakeSink {
         keyspace_route_resolver: Option<PdKeyspaceResolver>,
     ) -> Self {
         let (tx, rx) = mpsc::channel(1);
-        let sink = Self {
+        Self {
             base_path,
             tables,
             write_config,
@@ -309,12 +313,9 @@ impl TopSQLDeltaLakeSink {
             keyspace_route_resolver,
             writers: Arc::new(Mutex::new(HashMap::new())),
             tx: Arc::new(tx),
-        };
-        let sink_clone = sink.clone();
-        tokio::spawn(async move {
-            sink_clone.process_events_loop(rx).await;
-        });
-        sink
+            // Started from `run()` under the sink span so BytesSent/EventsSent get labels.
+            rx: Arc::new(Mutex::new(Some(rx))),
+        }
     }
 
     #[cfg(test)]
@@ -348,6 +349,8 @@ impl TopSQLDeltaLakeSink {
             keyspace_route_resolver,
             writers: Arc::new(Mutex::new(HashMap::new())),
             tx,
+            // Tests own `rx`; do not start process_events_loop from `run()`.
+            rx: Arc::new(Mutex::new(None)),
         };
 
         // Return the sink and receiver for testing
@@ -673,6 +676,18 @@ impl StreamSink<Event> for TopSQLDeltaLakeSink {
             "Delta Lake sink starting with batch_size: {}",
             sink.write_config.batch_size
         );
+
+        // Start the writer under the current sink span so metrics pick up component_* labels.
+        if let Some(rx) = sink.rx.lock().await.take() {
+            let worker = Arc::clone(&sink);
+            tokio::spawn(
+                async move {
+                    worker.process_events_loop(rx).await;
+                }
+                .instrument(tracing::Span::current()),
+            );
+        }
+
         // Use the channel sender from the sink
         let tx = Arc::clone(&sink.tx);
 

@@ -7,6 +7,7 @@ use futures::{stream::BoxStream, StreamExt};
 use lru::LruCache;
 use tokio::sync::mpsc;
 use tokio::sync::Mutex;
+use tracing::Instrument;
 use vector_lib::event::{Event, LogEvent};
 use vector_lib::sink::StreamSink;
 
@@ -129,6 +130,9 @@ pub struct TopSQLDeltaLakeSink {
     keyspace_route_resolver: Option<PdKeyspaceResolver>,
     writers: Arc<Mutex<HashMap<WriterKey, DeltaLakeWriter>>>,
     tx: Arc<mpsc::Sender<Vec<Vec<Event>>>>,
+    /// Taken once in [`StreamSink::run`] so the writer task inherits the sink tracing span
+    /// (needed for `component_id` / `component_kind` on `vector_component_*` metrics).
+    rx: Arc<Mutex<Option<mpsc::Receiver<Vec<Vec<Event>>>>>>,
     // LRU cache for SQL meta deduplication: key -> ()
     seen_keys_sql_meta: Arc<Mutex<LruCache<String, ()>>>,
     // LRU cache for PLAN meta deduplication: key -> ()
@@ -161,7 +165,7 @@ impl TopSQLDeltaLakeSink {
         keyspace_route_resolver: Option<PdKeyspaceResolver>,
     ) -> Self {
         let (tx, rx) = mpsc::channel(1);
-        let sink = Self {
+        Self {
             base_path,
             tables,
             write_config,
@@ -171,6 +175,8 @@ impl TopSQLDeltaLakeSink {
             keyspace_route_resolver,
             writers: Arc::new(Mutex::new(HashMap::new())),
             tx: Arc::new(tx),
+            // Started from `run()` under the sink span so BytesSent/EventsSent get labels.
+            rx: Arc::new(Mutex::new(Some(rx))),
             seen_keys_sql_meta: Arc::new(Mutex::new(LruCache::new(
                 std::num::NonZeroUsize::new(meta_cache_capacity).unwrap(),
             ))), // LRU cache with configurable capacity
@@ -180,12 +186,7 @@ impl TopSQLDeltaLakeSink {
             new_event_buffer: Arc::new(Mutex::new(Vec::new())),
             pending_dedup_keys: Arc::new(Mutex::new(Vec::new())),
             last_flush_time: Arc::new(Mutex::new(Instant::now())),
-        };
-        let sink_clone = sink.clone();
-        tokio::spawn(async move {
-            sink_clone.process_events_loop(rx).await;
-        });
-        sink
+        }
     }
 
     #[cfg(test)]
@@ -220,6 +221,8 @@ impl TopSQLDeltaLakeSink {
             keyspace_route_resolver,
             writers: Arc::new(Mutex::new(HashMap::new())),
             tx,
+            // Tests own `rx`; do not start process_events_loop from `run()`.
+            rx: Arc::new(Mutex::new(None)),
             seen_keys_sql_meta: Arc::new(Mutex::new(LruCache::new(
                 std::num::NonZeroUsize::new(meta_cache_capacity).unwrap(),
             ))), // LRU cache with configurable capacity
@@ -728,6 +731,17 @@ impl StreamSink<Event> for TopSQLDeltaLakeSink {
             "Delta Lake sink starting with batch_size: {}",
             sink.write_config.batch_size
         );
+
+        // Start the writer under the current sink span so metrics pick up component_* labels.
+        if let Some(rx) = sink.rx.lock().await.take() {
+            let worker = Arc::clone(&sink);
+            tokio::spawn(
+                async move {
+                    worker.process_events_loop(rx).await;
+                }
+                .instrument(tracing::Span::current()),
+            );
+        }
 
         // Use the channel sender from the sink
         let tx = Arc::clone(&sink.tx);
