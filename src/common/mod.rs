@@ -1,5 +1,6 @@
 pub mod aliyun_sts;
 pub mod checkpointer;
+pub mod deltalake_metrics;
 pub mod deltalake_s3;
 pub mod deltalake_writer;
 pub mod features;

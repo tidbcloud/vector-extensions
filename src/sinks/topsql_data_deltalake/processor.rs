@@ -6,10 +6,15 @@ use std::time::Duration;
 use futures::{stream::BoxStream, StreamExt};
 use tokio::sync::mpsc;
 use tokio::sync::Mutex;
+use tracing::Instrument;
 use vector_lib::event::{Event, LogEvent};
 use vector_lib::sink::StreamSink;
 
 use crate::common::aliyun_sts::AliyunRoleCredentialsProvider;
+use crate::common::deltalake_metrics::{
+    count_nested_events, emit_processing_error, emit_timeout_drop, emit_write_error,
+    emit_write_success_sized, events_byte_size,
+};
 use crate::common::deltalake_writer::{
     is_stale_delta_log_error, DeltaLakeWriter, DeltaTableConfig, WriteConfig,
 };
@@ -275,6 +280,9 @@ pub struct TopSQLDeltaLakeSink {
     keyspace_route_resolver: Option<PdKeyspaceResolver>,
     writers: Arc<Mutex<HashMap<WriterKey, DeltaLakeWriter>>>,
     tx: Arc<mpsc::Sender<Vec<Vec<Event>>>>,
+    /// Taken once in [`StreamSink::run`] so the writer task inherits the sink tracing span
+    /// (needed for `component_id` / `component_kind` on `vector_component_*` metrics).
+    rx: Arc<Mutex<Option<mpsc::Receiver<Vec<Vec<Event>>>>>>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -295,7 +303,7 @@ impl TopSQLDeltaLakeSink {
         keyspace_route_resolver: Option<PdKeyspaceResolver>,
     ) -> Self {
         let (tx, rx) = mpsc::channel(1);
-        let sink = Self {
+        Self {
             base_path,
             tables,
             write_config,
@@ -305,12 +313,9 @@ impl TopSQLDeltaLakeSink {
             keyspace_route_resolver,
             writers: Arc::new(Mutex::new(HashMap::new())),
             tx: Arc::new(tx),
-        };
-        let sink_clone = sink.clone();
-        tokio::spawn(async move {
-            sink_clone.process_events_loop(rx).await;
-        });
-        sink
+            // Started from `run()` under the sink span so BytesSent/EventsSent get labels.
+            rx: Arc::new(Mutex::new(Some(rx))),
+        }
     }
 
     #[cfg(test)]
@@ -344,6 +349,8 @@ impl TopSQLDeltaLakeSink {
             keyspace_route_resolver,
             writers: Arc::new(Mutex::new(HashMap::new())),
             tx,
+            // Tests own `rx`; do not start process_events_loop from `run()`.
+            rx: Arc::new(Mutex::new(None)),
         };
 
         // Return the sink and receiver for testing
@@ -359,6 +366,7 @@ impl TopSQLDeltaLakeSink {
 
             loop {
                 let can_retry = retry_on_failure && retry_count < MAX_ROUTE_RESOLUTION_RETRIES;
+                let batch_count = count_nested_events(&pending_events);
                 let retry_snapshot = can_retry.then(|| pending_events.clone());
                 match self.process_events(pending_events).await {
                     Ok(()) => break,
@@ -371,6 +379,11 @@ impl TopSQLDeltaLakeSink {
                                     retry_count
                                 );
                             }
+                            emit_processing_error(
+                                batch_count,
+                                "route_or_batch_failed",
+                                "Dropped TopSQL data batch after processing failure",
+                            );
                             break;
                         };
                         retry_count += 1;
@@ -417,13 +430,23 @@ impl TopSQLDeltaLakeSink {
 
         for (writer_key, mut events) in table_events {
             self.add_schema_info(&mut events, &writer_key.table_name);
-            if let Err(e) = self.write_table_events(&writer_key, events).await {
-                error!(
-                    "Failed to write events to table {} at {}: {}",
-                    writer_key.table_name,
-                    writer_key.table_path.display(),
-                    e
-                );
+            let count = events.len();
+            let byte_size = events_byte_size(&events);
+            match self.write_table_events(&writer_key, events).await {
+                Ok(()) => emit_write_success_sized(count, byte_size),
+                Err(e) => {
+                    error!(
+                        "Failed to write events to table {} at {}: {}",
+                        writer_key.table_name,
+                        writer_key.table_path.display(),
+                        e
+                    );
+                    emit_write_error(
+                        count,
+                        "delta_write_failed",
+                        "Failed to write TopSQL data events to Delta Lake",
+                    );
+                }
             }
         }
 
@@ -653,6 +676,18 @@ impl StreamSink<Event> for TopSQLDeltaLakeSink {
             "Delta Lake sink starting with batch_size: {}",
             sink.write_config.batch_size
         );
+
+        // Start the writer under the current sink span so metrics pick up component_* labels.
+        if let Some(rx) = sink.rx.lock().await.take() {
+            let worker = Arc::clone(&sink);
+            tokio::spawn(
+                async move {
+                    worker.process_events_loop(rx).await;
+                }
+                .instrument(tracing::Span::current()),
+            );
+        }
+
         // Use the channel sender from the sink
         let tx = Arc::clone(&sink.tx);
 
@@ -699,7 +734,13 @@ impl StreamSink<Event> for TopSQLDeltaLakeSink {
                 Err(tokio::sync::mpsc::error::TrySendError::Full(restored_events)) => {
                     if should_drop_on_full {
                         // Timeout exceeded, drop the data
+                        let dropped = count_nested_events(&restored_events);
                         error!("Channel full and timeout exceeded, dropping events");
+                        emit_timeout_drop(
+                            dropped,
+                            "channel_full_timeout",
+                            "Dropped TopSQL data events because write channel was full past max delay",
+                        );
                         cur_cached_size = 0;
                         events_cache = vec![];
                     } else {
@@ -719,10 +760,16 @@ impl StreamSink<Event> for TopSQLDeltaLakeSink {
 
         // When the input stream ends, try to send any remaining cached events
         if !events_cache.is_empty() {
+            let dropped = count_nested_events(&events_cache);
             // Send remaining events, wait if channel is full
-            if let Err(_) = tx.send(events_cache).await {
+            if tx.send(events_cache).await.is_err() {
                 // Receiver closed, log error
                 error!("Channel closed when flushing remaining events, dropping events");
+                emit_write_error(
+                    dropped,
+                    "channel_closed",
+                    "Dropped TopSQL data events because write channel was closed",
+                );
             }
         }
 
