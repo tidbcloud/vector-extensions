@@ -7980,6 +7980,9 @@ name = "lru"
 version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86ea4e65087ff52f3862caff188d489f1fab49a0cb09e01b2e3f1a617b10aaed"
+dependencies = [
+ "hashbrown 0.15.5",
+]
 
 [[package]]
 name = "lru-cache"
@@ -14097,7 +14100,7 @@ dependencies = [
  "k8s-openapi 0.25.0",
  "kube 1.1.0",
  "lazy_static",
- "lru 0.12.5",
+ "lru 0.16.0",
  "md-5",
  "metrics",
  "mockall",
