@@ -18,7 +18,7 @@ name = "vector"
 path = "src/main.rs"
 
 [dependencies]
-async-compression = { git = "https://github.com/nolouch/async-compression", rev = "ba69fdc", features = ["tokio", "gzip"] }
+async-compression = { git = "https://github.com/nolouch/async-compression", rev = "ccefbeb8d4e030293b1ca08a0aef1c51d143e24b", features = ["tokio", "gzip"] }
 async-recursion = "1.1.1"
 async-trait = { version = "0.1.88", default-features = false }
 arrow = { version = "56.2.0" }
