@@ -14,7 +14,7 @@ jobs:
       RUST_BACKTRACE: 1
       RUSTFLAGS: "-D warnings"
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@0717577d45739eb3c851188b29f50ed6c0b2194e # v2
 
     - name: Integration Test
       run: make test-integration
