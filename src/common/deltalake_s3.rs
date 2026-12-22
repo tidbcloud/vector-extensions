@@ -59,11 +59,12 @@ fn is_sensitive_storage_option_key(key: &str) -> bool {
         || (upper.contains("TOKEN") && !upper.contains("SESSION_NAME"))
 }
 
-/// Build a refreshable Aliyun STS provider and seed `storage_options` once.
+/// Build a process-shared, refreshable Aliyun STS provider and seed `storage_options`.
 ///
 /// Callers must keep the returned provider and re-apply credentials before later
 /// Delta Lake writes — STS temps expire (~1h) and OSS often returns
-/// `InvalidAccessKeyId` after expiry.
+/// `InvalidAccessKeyId` after expiry. Providers for the same `role_arn` share one
+/// STS cache across all Delta / OSS sinks in the process.
 ///
 /// Uses ACK RRSA (`AssumeRoleWithOIDC`) when `ALIBABA_CLOUD_OIDC_TOKEN_FILE` is
 /// set; otherwise uses the ECS/ACK node RAM role from IMDS and STS `AssumeRole`.
@@ -72,7 +73,7 @@ async fn build_aliyun_role_provider(
     role_arn: &str,
     region: Option<&str>,
 ) -> vector::Result<AliyunRoleCredentialsProvider> {
-    info!("Detected Aliyun RAM role ARN; obtaining refreshable STS credentials for OSS");
+    info!("Detected Aliyun RAM role ARN; obtaining shared refreshable STS credentials for OSS");
     let provider = AliyunRoleCredentialsProvider::new(
         role_arn,
         region.map(str::to_string),
@@ -80,7 +81,7 @@ async fn build_aliyun_role_provider(
     )?;
     provider.apply_to_storage_options(storage_options).await?;
     info!(
-        "✓ Delta Lake using Aliyun STS temporary credentials for OSS (role={})",
+        "✓ Delta Lake using shared Aliyun STS temporary credentials for OSS (role={})",
         provider.role_arn()
     );
     Ok(provider)

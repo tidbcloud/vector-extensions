@@ -9,10 +9,13 @@
 //! Node-role mode matches deployments where worker nodes already have a RAM
 //! role that is trusted to assume a cross-account writer role (no static AK/SK,
 //! no RRSA webhook injection).
+//!
+//! [`AliyunRoleCredentialsProvider`] instances are process-global and keyed by
+//! `role_arn`, so multiple sinks share one STS session / refresh cycle.
 
 use std::collections::BTreeMap;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::time::{Duration, SystemTime};
 
 use aws_credential_types::provider::{future, ProvideCredentials};
@@ -563,10 +566,32 @@ impl ProvideCredentials for AliyunOidcCredentialsProvider {
     }
 }
 
+/// Process-wide [`AliyunRoleCredentialsProvider`]s keyed by resolved `role_arn`.
+///
+/// `Clone` shares the inner credential cache (`Arc<Mutex<...>>`), so all sinks
+/// for the same role refresh together.
+static SHARED_ROLE_PROVIDERS: OnceLock<StdMutex<HashMap<String, AliyunRoleCredentialsProvider>>> =
+    OnceLock::new();
+
+fn shared_role_providers() -> &'static StdMutex<HashMap<String, AliyunRoleCredentialsProvider>> {
+    SHARED_ROLE_PROVIDERS.get_or_init(|| StdMutex::new(HashMap::new()))
+}
+
+fn credentials_need_refresh(creds: &AliyunStsCredentials, now: SystemTime) -> bool {
+    creds
+        .expires_at
+        .checked_sub(REFRESH_SKEW)
+        .map(|t| now >= t)
+        .unwrap_or(true)
+}
+
 /// Refreshable AWS SDK credentials provider for Aliyun RAM roles.
 ///
 /// Uses RRSA OIDC when `ALIBABA_CLOUD_OIDC_TOKEN_FILE` is set; otherwise uses
 /// the ECS/ACK node RAM role from IMDS and STS `AssumeRole`.
+///
+/// Construct via [`AliyunRoleCredentialsProvider::new`] / [`from_env`] so
+/// instances for the same `role_arn` share one process-wide credential cache.
 #[derive(Debug, Clone)]
 pub struct AliyunRoleCredentialsProvider {
     role_arn: String,
@@ -576,6 +601,9 @@ pub struct AliyunRoleCredentialsProvider {
 }
 
 impl AliyunRoleCredentialsProvider {
+    /// Process-global provider for this role (shared STS cache).
+    ///
+    /// The first caller for a given `role_arn` wins for `region` / `session_name`.
     pub fn new(
         role_arn: impl Into<String>,
         region: Option<String>,
@@ -583,12 +611,20 @@ impl AliyunRoleCredentialsProvider {
     ) -> vector::Result<Self> {
         let role_arn = role_arn.into();
         validate_aliyun_role_arn(&role_arn)?;
-        Ok(Self {
-            role_arn,
+        let mut guard = shared_role_providers()
+            .lock()
+            .map_err(|_| vector::Error::from("Aliyun STS shared provider map poisoned"))?;
+        if let Some(existing) = guard.get(&role_arn) {
+            return Ok(existing.clone());
+        }
+        let provider = Self {
+            role_arn: role_arn.clone(),
             region,
             session_name: session_name.into(),
             cache: Arc::new(Mutex::new(None)),
-        })
+        };
+        guard.insert(role_arn, provider.clone());
+        Ok(provider)
     }
 
     /// Resolve role ARN from explicit override or `ALIBABA_CLOUD_ROLE_ARN`.
@@ -614,15 +650,14 @@ impl AliyunRoleCredentialsProvider {
     }
 
     /// Return cached STS credentials, refreshing when within [`REFRESH_SKEW`] of expiry.
+    ///
+    /// The credential mutex is held across the STS HTTP call so concurrent sinks
+    /// for the same role do not stampede AssumeRole / AssumeRoleWithOIDC.
     pub async fn credentials(&self) -> vector::Result<AliyunStsCredentials> {
         let mut guard = self.cache.lock().await;
         let now = SystemTime::now();
         let needs_refresh = match guard.as_ref() {
-            Some(cached) => cached
-                .expires_at
-                .checked_sub(REFRESH_SKEW)
-                .map(|t| now >= t)
-                .unwrap_or(true),
+            Some(cached) => credentials_need_refresh(cached, now),
             None => true,
         };
 
@@ -665,6 +700,14 @@ impl AliyunRoleCredentialsProvider {
     #[cfg(test)]
     pub async fn seed_cache_for_test(&self, creds: AliyunStsCredentials) {
         *self.cache.lock().await = Some(creds);
+    }
+
+    /// Clear the process-wide provider map (tests only).
+    #[cfg(test)]
+    pub fn clear_shared_providers_for_test() {
+        if let Ok(mut guard) = shared_role_providers().lock() {
+            guard.clear();
+        }
     }
 
     async fn load(
@@ -746,10 +789,33 @@ mod tests {
         assert!(!rendered.contains("session-token-value"));
     }
 
+    #[test]
+    fn refresh_skew_triggers_before_expiry() {
+        let fresh = AliyunStsCredentials {
+            access_key_id: "k".into(),
+            access_key_secret: "s".into(),
+            security_token: "t".into(),
+            expires_at: SystemTime::now() + Duration::from_secs(3600),
+        };
+        assert!(!credentials_need_refresh(&fresh, SystemTime::now()));
+
+        let almost_expired = AliyunStsCredentials {
+            access_key_id: "k".into(),
+            access_key_secret: "s".into(),
+            security_token: "t".into(),
+            expires_at: SystemTime::now() + Duration::from_secs(60),
+        };
+        assert!(credentials_need_refresh(
+            &almost_expired,
+            SystemTime::now()
+        ));
+    }
+
     #[tokio::test]
     async fn apply_to_storage_options_uses_cached_credentials() {
+        AliyunRoleCredentialsProvider::clear_shared_providers_for_test();
         let provider = AliyunRoleCredentialsProvider::new(
-            "acs:ram::123:role/test",
+            "acs:ram::123:role/test-apply",
             Some("ap-northeast-1".to_string()),
             "vector-test",
         )
@@ -774,5 +840,37 @@ mod tests {
             options.get("AWS_SESSION_TOKEN").map(String::as_str),
             Some("token")
         );
+        AliyunRoleCredentialsProvider::clear_shared_providers_for_test();
+    }
+
+    #[tokio::test]
+    async fn shared_providers_reuse_cache_arc_for_same_role() {
+        AliyunRoleCredentialsProvider::clear_shared_providers_for_test();
+        let role = "acs:ram::123:role/shared-test";
+        let p1 = AliyunRoleCredentialsProvider::new(
+            role,
+            Some("cn-hangzhou".into()),
+            "vector-test-1",
+        )
+        .unwrap();
+        let p2 = AliyunRoleCredentialsProvider::new(
+            role,
+            Some("cn-hangzhou".into()),
+            "vector-test-2",
+        )
+        .unwrap();
+        assert!(Arc::ptr_eq(&p1.cache, &p2.cache));
+
+        p1.seed_cache_for_test(AliyunStsCredentials {
+            access_key_id: "STS.SHARED".into(),
+            access_key_secret: "secret".into(),
+            security_token: "token".into(),
+            expires_at: SystemTime::now() + Duration::from_secs(3600),
+        })
+        .await;
+
+        let from_p2 = p2.credentials().await.unwrap();
+        assert_eq!(from_p2.access_key_id, "STS.SHARED");
+        AliyunRoleCredentialsProvider::clear_shared_providers_for_test();
     }
 }
