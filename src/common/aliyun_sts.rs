@@ -36,9 +36,14 @@ pub const ENV_ROLE_ARN: &str = "ALIBABA_CLOUD_ROLE_ARN";
 pub const ENV_OIDC_TOKEN_FILE: &str = "ALIBABA_CLOUD_OIDC_TOKEN_FILE";
 pub const ENV_OIDC_PROVIDER_ARN: &str = "ALIBABA_CLOUD_OIDC_PROVIDER_ARN";
 
-/// ECS instance metadata endpoint for RAM role credentials.
-const ECS_RAM_CREDENTIALS_BASE: &str =
-    "http://100.100.100.200/latest/meta-data/ram/security-credentials/";
+/// ECS instance metadata service (IMDS).
+const ECS_IMDS_ENDPOINT: &str = "http://100.100.100.200";
+const ECS_IMDS_TOKEN_PATH: &str = "/latest/api/token";
+const ECS_RAM_CREDENTIALS_PATH: &str = "/latest/meta-data/ram/security-credentials/";
+const ECS_IMDS_TOKEN_TTL_HEADER: &str = "X-aliyun-ecs-metadata-token-ttl-seconds";
+const ECS_IMDS_TOKEN_HEADER: &str = "X-aliyun-ecs-metadata-token";
+/// The token is only used for the two requests that follow it.
+const ECS_IMDS_TOKEN_TTL_SECS: &str = "60";
 
 /// Refresh credentials this long before the STS expiry.
 const REFRESH_SKEW: Duration = Duration::from_secs(5 * 60);
@@ -199,22 +204,64 @@ fn http_client() -> vector::Result<Client> {
         .map_err(|e| vector::Error::from(format!("Failed to create HTTP client: {e}")))
 }
 
+/// Get an IMDS session token.
+///
+/// Instances in security hardening mode (`HttpTokens=required`) answer 403 to any request without a
+/// token. Instances in the default mode accept a token too, so it is always sent.
+async fn fetch_ecs_imds_token(client: &Client, endpoint: &str) -> vector::Result<String> {
+    let resp = client
+        .put(format!("{endpoint}{ECS_IMDS_TOKEN_PATH}"))
+        .header(ECS_IMDS_TOKEN_TTL_HEADER, ECS_IMDS_TOKEN_TTL_SECS)
+        .send()
+        .await
+        .map_err(|e| vector::Error::from(format!("Failed to request ECS IMDS token: {e}")))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        return Err(vector::Error::from(format!(
+            "ECS IMDS token request failed: {status} - {text}"
+        )));
+    }
+
+    let token = resp
+        .text()
+        .await
+        .map_err(|e| vector::Error::from(format!("Failed to read ECS IMDS token: {e}")))?
+        .trim()
+        .to_string();
+
+    if token.is_empty() {
+        return Err(vector::Error::from("ECS IMDS returned an empty token"));
+    }
+    Ok(token)
+}
+
 /// Fetch temporary credentials for the ECS instance / node RAM role via IMDS.
 pub async fn get_ecs_ram_role_credentials() -> vector::Result<AliyunStsCredentials> {
-    let client = http_client()?;
+    fetch_ecs_ram_role_credentials(&http_client()?, ECS_IMDS_ENDPOINT).await
+}
+
+async fn fetch_ecs_ram_role_credentials(
+    client: &Client,
+    endpoint: &str,
+) -> vector::Result<AliyunStsCredentials> {
+    let token = fetch_ecs_imds_token(client, endpoint).await?;
+    let base_url = format!("{endpoint}{ECS_RAM_CREDENTIALS_PATH}");
 
     info!(
         message = "Fetching Aliyun ECS node RAM role name from IMDS",
-        endpoint = ECS_RAM_CREDENTIALS_BASE
+        endpoint = %base_url
     );
 
     let role_name_resp = client
-        .get(ECS_RAM_CREDENTIALS_BASE)
+        .get(&base_url)
+        .header(ECS_IMDS_TOKEN_HEADER, &token)
         .send()
         .await
         .map_err(|e| {
             vector::Error::from(format!(
-                "Failed to list ECS RAM role from IMDS ({ECS_RAM_CREDENTIALS_BASE}): {e}"
+                "Failed to list ECS RAM role from IMDS ({base_url}): {e}"
             ))
         })?;
 
@@ -239,15 +286,22 @@ pub async fn get_ecs_ram_role_credentials() -> vector::Result<AliyunStsCredentia
         ));
     }
 
-    let creds_url = format!("{ECS_RAM_CREDENTIALS_BASE}{role_name}");
+    let creds_url = format!("{base_url}{role_name}");
     info!(
         message = "Fetching Aliyun ECS node RAM role credentials from IMDS",
         role_name = %role_name
     );
 
-    let creds_resp = client.get(&creds_url).send().await.map_err(|e| {
-        vector::Error::from(format!("Failed to fetch ECS RAM credentials from IMDS: {e}"))
-    })?;
+    let creds_resp = client
+        .get(&creds_url)
+        .header(ECS_IMDS_TOKEN_HEADER, &token)
+        .send()
+        .await
+        .map_err(|e| {
+            vector::Error::from(format!(
+                "Failed to fetch ECS RAM credentials from IMDS: {e}"
+            ))
+        })?;
 
     if !creds_resp.status().is_success() {
         let status = creds_resp.status();
@@ -737,7 +791,73 @@ impl ProvideCredentials for AliyunRoleCredentialsProvider {
 
 #[cfg(test)]
 mod tests {
+    use std::convert::Infallible;
+    use std::net::TcpListener;
+
+    use hyper::service::{make_service_fn, service_fn};
+    use hyper::{Body, Method, Request, Response, Server, StatusCode};
+
     use super::*;
+
+    /// IMDS in security hardening mode: every read without the session token gets 403.
+    async fn hardened_imds(req: Request<Body>) -> Result<Response<Body>, Infallible> {
+        let header = |name: &str| req.headers().get(name).and_then(|v| v.to_str().ok());
+        let reply = |status: StatusCode, body: &'static str| {
+            Response::builder()
+                .status(status)
+                .body(Body::from(body))
+                .unwrap()
+        };
+        if req.uri().path() == ECS_IMDS_TOKEN_PATH {
+            let valid = req.method() == Method::PUT && header(ECS_IMDS_TOKEN_TTL_HEADER).is_some();
+            return Ok(if valid {
+                reply(StatusCode::OK, "test-token")
+            } else {
+                reply(StatusCode::BAD_REQUEST, "")
+            });
+        }
+        if header(ECS_IMDS_TOKEN_HEADER) != Some("test-token") {
+            return Ok(reply(StatusCode::FORBIDDEN, "forbidden"));
+        }
+        Ok(match req.uri().path() {
+            "/latest/meta-data/ram/security-credentials/" => {
+                reply(StatusCode::OK, "test-node-role")
+            }
+            "/latest/meta-data/ram/security-credentials/test-node-role" => reply(
+                StatusCode::OK,
+                r#"{"Code":"Success","AccessKeyId":"STS.NODE","AccessKeySecret":"secret","SecurityToken":"token","Expiration":"2099-01-01T00:00:00Z"}"#,
+            ),
+            _ => reply(StatusCode::NOT_FOUND, ""),
+        })
+    }
+
+    #[tokio::test]
+    async fn node_role_credentials_work_when_imds_requires_a_token() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        let server = Server::from_tcp(listener)
+            .unwrap()
+            .serve(make_service_fn(|_| async {
+                Ok::<_, Infallible>(service_fn(hardened_imds))
+            }));
+        let server = tokio::spawn(server);
+        let client = Client::builder().no_proxy().build().unwrap();
+
+        // The mock really rejects a read without a token.
+        let without_token = client
+            .get(format!("{endpoint}{ECS_RAM_CREDENTIALS_PATH}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(without_token.status().as_u16(), 403);
+
+        let creds = fetch_ecs_ram_role_credentials(&client, &endpoint)
+            .await
+            .unwrap();
+        assert_eq!(creds.access_key_id, "STS.NODE");
+        assert_eq!(creds.security_token, "token");
+        server.abort();
+    }
 
     #[test]
     fn rejects_non_aliyun_role_arn() {
