@@ -1034,7 +1034,7 @@ checksum = "dbc1f1a75fd07f0f517322d103211f12d757658e91676def9a2e688774656c60"
 dependencies = [
  "base64 0.21.7",
  "bytes 1.10.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "http 0.2.12",
  "memchr",
  "nkeys 0.3.2",
@@ -1960,7 +1960,7 @@ dependencies = [
  "base64 0.21.7",
  "bytes 1.10.1",
  "dyn-clone",
- "futures 0.3.31",
+ "futures 0.3.34",
  "getrandom 0.2.16",
  "http-types",
  "log",
@@ -1986,7 +1986,7 @@ dependencies = [
  "async-lock 3.4.1",
  "async-trait",
  "azure_core",
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "oauth2",
  "pin-project",
@@ -2008,7 +2008,7 @@ dependencies = [
  "async-trait",
  "azure_core",
  "bytes 1.10.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "hmac",
  "log",
  "serde",
@@ -2030,7 +2030,7 @@ dependencies = [
  "azure_core",
  "azure_storage",
  "bytes 1.10.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "serde",
  "serde_derive",
@@ -3424,7 +3424,7 @@ dependencies = [
  "datafusion-session 48.0.1",
  "datafusion-sql 48.0.1",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "itertools 0.14.0",
  "log",
  "object_store 0.12.4",
@@ -3479,7 +3479,7 @@ dependencies = [
  "datafusion-session 50.3.0",
  "datafusion-sql 50.3.0",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "itertools 0.14.0",
  "log",
  "object_store 0.12.4",
@@ -3514,7 +3514,7 @@ dependencies = [
  "datafusion-physical-plan 48.0.1",
  "datafusion-session 48.0.1",
  "datafusion-sql 48.0.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "itertools 0.14.0",
  "log",
  "object_store 0.12.4",
@@ -3540,7 +3540,7 @@ dependencies = [
  "datafusion-physical-plan 50.3.0",
  "datafusion-session 50.3.0",
  "datafusion-sql 50.3.0",
- "futures 0.3.31",
+ "futures 0.3.34",
  "itertools 0.14.0",
  "log",
  "object_store 0.12.4",
@@ -3565,7 +3565,7 @@ dependencies = [
  "datafusion-physical-expr-common 48.0.1",
  "datafusion-physical-plan 48.0.1",
  "datafusion-session 48.0.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "object_store 0.12.4",
  "tokio",
@@ -3588,7 +3588,7 @@ dependencies = [
  "datafusion-physical-expr-common 50.3.0",
  "datafusion-physical-plan 50.3.0",
  "datafusion-session 50.3.0",
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "object_store 0.12.4",
  "tokio",
@@ -3649,7 +3649,7 @@ version = "48.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2239f964e95c3a5d6b4a8cde07e646de8995c1396a7fd62c6e784f5341db499"
 dependencies = [
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "tokio",
 ]
@@ -3660,7 +3660,7 @@ version = "50.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5b6234a6c7173fe5db1c6c35c01a12b2aa0f803a3007feee53483218817f8b1e"
 dependencies = [
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "tokio",
 ]
@@ -3686,7 +3686,7 @@ dependencies = [
  "datafusion-physical-plan 48.0.1",
  "datafusion-session 48.0.1",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "glob",
  "itertools 0.14.0",
  "log",
@@ -3723,7 +3723,7 @@ dependencies = [
  "datafusion-physical-plan 50.3.0",
  "datafusion-session 50.3.0",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "glob",
  "itertools 0.14.0",
  "log",
@@ -3757,7 +3757,7 @@ dependencies = [
  "datafusion-physical-expr-common 48.0.1",
  "datafusion-physical-plan 48.0.1",
  "datafusion-session 48.0.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "object_store 0.12.4",
  "regex",
  "tokio",
@@ -3782,7 +3782,7 @@ dependencies = [
  "datafusion-physical-expr-common 50.3.0",
  "datafusion-physical-plan 50.3.0",
  "datafusion-session 50.3.0",
- "futures 0.3.31",
+ "futures 0.3.34",
  "object_store 0.12.4",
  "regex",
  "tokio",
@@ -3807,7 +3807,7 @@ dependencies = [
  "datafusion-physical-expr-common 48.0.1",
  "datafusion-physical-plan 48.0.1",
  "datafusion-session 48.0.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "object_store 0.12.4",
  "serde_json",
  "tokio",
@@ -3832,7 +3832,7 @@ dependencies = [
  "datafusion-physical-expr-common 50.3.0",
  "datafusion-physical-plan 50.3.0",
  "datafusion-session 50.3.0",
- "futures 0.3.31",
+ "futures 0.3.34",
  "object_store 0.12.4",
  "serde_json",
  "tokio",
@@ -3859,7 +3859,7 @@ dependencies = [
  "datafusion-physical-optimizer 48.0.1",
  "datafusion-physical-plan 48.0.1",
  "datafusion-session 48.0.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "itertools 0.14.0",
  "log",
  "object_store 0.12.4",
@@ -3892,7 +3892,7 @@ dependencies = [
  "datafusion-physical-plan 50.3.0",
  "datafusion-pruning",
  "datafusion-session 50.3.0",
- "futures 0.3.31",
+ "futures 0.3.34",
  "itertools 0.14.0",
  "log",
  "object_store 0.12.4",
@@ -3924,7 +3924,7 @@ dependencies = [
  "dashmap",
  "datafusion-common 48.0.1",
  "datafusion-expr 48.0.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "object_store 0.12.4",
  "parking_lot",
@@ -3944,7 +3944,7 @@ dependencies = [
  "dashmap",
  "datafusion-common 50.3.0",
  "datafusion-expr 50.3.0",
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "object_store 0.12.4",
  "parking_lot",
@@ -4486,7 +4486,7 @@ dependencies = [
  "datafusion-functions-window-common 48.0.1",
  "datafusion-physical-expr 48.0.1",
  "datafusion-physical-expr-common 48.0.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "half",
  "hashbrown 0.14.5",
  "indexmap 2.12.1",
@@ -4517,7 +4517,7 @@ dependencies = [
  "datafusion-functions-window-common 50.3.0",
  "datafusion-physical-expr 50.3.0",
  "datafusion-physical-expr-common 50.3.0",
- "futures 0.3.31",
+ "futures 0.3.34",
  "half",
  "hashbrown 0.14.5",
  "indexmap 2.12.1",
@@ -4589,7 +4589,7 @@ dependencies = [
  "datafusion-physical-expr 48.0.1",
  "datafusion-physical-plan 48.0.1",
  "datafusion-sql 48.0.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "itertools 0.14.0",
  "log",
  "object_store 0.12.4",
@@ -4613,7 +4613,7 @@ dependencies = [
  "datafusion-physical-expr 50.3.0",
  "datafusion-physical-plan 50.3.0",
  "datafusion-sql 50.3.0",
- "futures 0.3.31",
+ "futures 0.3.34",
  "itertools 0.14.0",
  "log",
  "object_store 0.12.4",
@@ -4695,7 +4695,7 @@ dependencies = [
  "chrono",
  "comfy-table",
  "delta_kernel_derive",
- "futures 0.3.31",
+ "futures 0.3.34",
  "indexmap 2.12.1",
  "itertools 0.14.0",
  "object_store 0.12.4",
@@ -4755,7 +4755,7 @@ dependencies = [
  "bytes 1.10.1",
  "chrono",
  "deltalake-core",
- "futures 0.3.31",
+ "futures 0.3.34",
  "object_store 0.12.4",
  "regex",
  "thiserror 2.0.15",
@@ -4807,7 +4807,7 @@ dependencies = [
  "deltalake-derive",
  "dirs",
  "either",
- "futures 0.3.31",
+ "futures 0.3.34",
  "humantime",
  "indexmap 2.12.1",
  "itertools 0.14.0",
@@ -4854,7 +4854,7 @@ dependencies = [
  "async-trait",
  "bytes 1.10.1",
  "deltalake-core",
- "futures 0.3.31",
+ "futures 0.3.34",
  "object_store 0.12.4",
  "thiserror 2.0.15",
  "tokio",
@@ -5619,7 +5619,7 @@ dependencies = [
  "crc",
  "dashmap",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "glob",
  "indexmap 2.12.1",
  "libc",
@@ -5805,9 +5805,9 @@ checksum = "3a471a38ef8ed83cd6e40aa59c1ffe17db6855c18e3604d9c4ed8c08ebc28678"
 
 [[package]]
 name = "futures"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65bc07b1a8bc7c85c5f2e110c476c7389b4554ba72af57d8445ea63a576b0876"
+checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
 dependencies = [
  "futures-channel",
  "futures-core",
@@ -5820,9 +5820,9 @@ dependencies = [
 
 [[package]]
 name = "futures-channel"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2dff15bf788c671c1934e366d07e30c1814a8ef514e1af724a602e8a2fbe1b10"
+checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
  "futures-sink",
@@ -5830,15 +5830,15 @@ dependencies = [
 
 [[package]]
 name = "futures-core"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05f29059c0c2090612e8d742178b0580d2dc940c837851ad723096f87af6663e"
+checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
 
 [[package]]
 name = "futures-executor"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e28d1d997f585e54aebc3f97d39e72338912123a67330d723fdbb564d646c9f"
+checksum = "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432"
 dependencies = [
  "futures-core",
  "futures-task",
@@ -5858,9 +5858,9 @@ dependencies = [
 
 [[package]]
 name = "futures-io"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9e5c1b78ca4aae1ac06c48a526a655760685149f0d465d21f37abfe57ce075c6"
+checksum = "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed"
 
 [[package]]
 name = "futures-lite"
@@ -5892,26 +5892,26 @@ dependencies = [
 
 [[package]]
 name = "futures-macro"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "162ee34ebcb7c64a8abebc059ce0fee27c2262618d7b60ed8faf72fef13c3650"
+checksum = "9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.106",
+ "syn 3.0.10",
 ]
 
 [[package]]
 name = "futures-sink"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e575fab7d1e0dcb8d0c7bcf9a63ee213816ab51902e6d244a95819acacf1d4f7"
+checksum = "1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d"
 
 [[package]]
 name = "futures-task"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f90f7dce0722e95104fcb095585910c0977252f286e354b5e3bd38902cd99988"
+checksum = "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd"
 
 [[package]]
 name = "futures-timer"
@@ -5921,9 +5921,9 @@ checksum = "f288b0a4f20f9a56b5d1da57e2227c661b7b16168e2f72365f57b63326e29b24"
 
 [[package]]
 name = "futures-util"
-version = "0.3.31"
+version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fa08315bb612088cc391249efdc3bc77536f16c91f6cf495e6fbe85b20a4a81"
+checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
  "futures 0.1.31",
  "futures-channel",
@@ -5932,9 +5932,9 @@ dependencies = [
  "futures-macro",
  "futures-sink",
  "futures-task",
+ "libc",
  "memchr",
  "pin-project-lite",
- "pin-utils",
  "slab",
  "tokio-io",
 ]
@@ -6033,7 +6033,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7b1f1228623a5a37d4834f984573a01086708b109bbf0f7c2ee8d70b0c90d7a5"
 dependencies = [
  "arc-swap",
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "reqwest 0.12.23",
  "serde",
@@ -6147,7 +6147,7 @@ dependencies = [
  "dashmap",
  "derive_builder",
  "enum_dispatch",
- "futures 0.3.31",
+ "futures 0.3.34",
  "futures-util",
  "greptime-proto",
  "parking_lot",
@@ -6386,7 +6386,7 @@ version = "0.1.0-rc.1"
 source = "git+https://github.com/vectordotdev/heim.git?branch=update-nix#f3537d9b32e69a2a8ab19a0d42a1e6f5577a5a45"
 dependencies = [
  "cfg-if",
- "futures 0.3.31",
+ "futures 0.3.34",
  "glob",
  "heim-common",
  "heim-runtime",
@@ -6466,7 +6466,7 @@ name = "heim-runtime"
 version = "0.1.0-rc.1"
 source = "git+https://github.com/vectordotdev/heim.git?branch=update-nix#f3537d9b32e69a2a8ab19a0d42a1e6f5577a5a45"
 dependencies = [
- "futures 0.3.31",
+ "futures 0.3.34",
  "futures-timer",
  "once_cell",
  "smol",
@@ -6800,7 +6800,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca815a891b24fdfb243fa3239c86154392b0953ee584aa1a2a1f66d20cbe75cc"
 dependencies = [
  "bytes 1.10.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "headers 0.3.9",
  "http 0.2.12",
  "hyper 0.14.32",
@@ -7533,7 +7533,7 @@ dependencies = [
  "bytes 1.10.1",
  "chrono",
  "either",
- "futures 0.3.31",
+ "futures 0.3.34",
  "home",
  "http 1.3.1",
  "http-body 1.0.1",
@@ -7569,7 +7569,7 @@ dependencies = [
  "bytes 1.10.1",
  "chrono",
  "either",
- "futures 0.3.31",
+ "futures 0.3.34",
  "home",
  "http 1.3.1",
  "http-body 1.0.1",
@@ -7641,7 +7641,7 @@ dependencies = [
  "async-trait",
  "backoff",
  "derivative",
- "futures 0.3.31",
+ "futures 0.3.34",
  "hashbrown 0.14.5",
  "json-patch",
  "jsonptr",
@@ -8477,7 +8477,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "16c903aa70590cb93691bf97a767c8d1d6122d2cc9070433deb3bbf36ce8bd23"
 dependencies = [
  "bytes 1.10.1",
- "futures 0.3.31",
+ "futures 0.3.34",
  "libc",
  "log",
  "tokio",
@@ -8949,7 +8949,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes 1.10.1",
  "chrono",
- "futures 0.3.31",
+ "futures 0.3.34",
  "humantime",
  "hyper 1.6.0",
  "itertools 0.13.0",
@@ -8981,7 +8981,7 @@ dependencies = [
  "bytes 1.10.1",
  "chrono",
  "form_urlencoded",
- "futures 0.3.31",
+ "futures 0.3.34",
  "http 1.3.1",
  "http-body-util",
  "httparse",
@@ -9083,7 +9083,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes 1.10.1",
  "chrono",
- "futures 0.3.31",
+ "futures 0.3.34",
  "getrandom 0.2.16",
  "http 1.3.1",
  "http-body 1.0.1",
@@ -9317,7 +9317,7 @@ dependencies = [
  "bytes 1.10.1",
  "chrono",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "half",
  "hashbrown 0.15.5",
  "lz4_flex",
@@ -9353,7 +9353,7 @@ dependencies = [
  "bytes 1.10.1",
  "chrono",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "half",
  "hashbrown 0.16.1",
  "lz4_flex",
@@ -10156,7 +10156,7 @@ dependencies = [
  "crc",
  "data-url",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "log",
  "lz4",
  "native-tls",
@@ -12335,6 +12335,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "syn"
+version = "3.0.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "unicode-ident",
+]
+
+[[package]]
 name = "sync_wrapper"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -13200,7 +13211,7 @@ version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "97d095ae15e245a057c8e8451bab9b3ee1e1f68e9ba2b4fbc18d0ac5237835f2"
 dependencies = [
- "futures 0.3.31",
+ "futures 0.3.34",
  "futures-task",
  "pin-project",
  "tracing 0.1.41",
@@ -13272,7 +13283,7 @@ name = "tracing-tower"
 version = "0.1.0"
 source = "git+https://github.com/tokio-rs/tracing?rev=e0642d949891546a3bb7e47080365ee7274f05cd#e0642d949891546a3bb7e47080365ee7274f05cd"
 dependencies = [
- "futures 0.3.31",
+ "futures 0.3.34",
  "tower-service",
  "tracing 0.2.0",
  "tracing-futures 0.3.0",
@@ -13741,7 +13752,7 @@ dependencies = [
  "exitcode",
  "fakedata",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "futures-util",
  "glob",
  "goauth",
@@ -13875,7 +13886,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "clap",
- "futures 0.3.31",
+ "futures 0.3.34",
  "graphql_client",
  "reqwest 0.11.27",
  "serde",
@@ -13903,7 +13914,7 @@ dependencies = [
  "dashmap",
  "derivative",
  "fslock",
- "futures 0.3.31",
+ "futures 0.3.34",
  "memmap2",
  "metrics",
  "num-traits",
@@ -13929,7 +13940,7 @@ dependencies = [
  "chrono",
  "crossbeam-utils",
  "derivative",
- "futures 0.3.31",
+ "futures 0.3.34",
  "indexmap 2.12.1",
  "metrics",
  "paste",
@@ -14013,7 +14024,7 @@ dependencies = [
  "dyn-clone",
  "enumflags2",
  "float_eq",
- "futures 0.3.31",
+ "futures 0.3.34",
  "futures-util",
  "headers 0.3.9",
  "http 0.2.12",
@@ -14087,7 +14098,7 @@ dependencies = [
  "exitcode",
  "file-source",
  "flate2",
- "futures 0.3.31",
+ "futures 0.3.34",
  "futures-util",
  "goauth",
  "hex",
@@ -14174,7 +14185,7 @@ version = "0.1.0"
 source = "git+https://github.com/vectordotdev/vector?tag=v0.49.0#dc7e79278323d1323bcafe3741d7e258b0c37fb4"
 dependencies = [
  "async-stream",
- "futures 0.3.31",
+ "futures 0.3.34",
  "futures-util",
  "pin-project",
  "tokio",
@@ -14193,7 +14204,7 @@ source = "git+https://github.com/vectordotdev/vector?tag=v0.49.0#dc7e79278323d13
 dependencies = [
  "async-graphql",
  "colored",
- "futures 0.3.31",
+ "futures 0.3.34",
  "futures-util",
  "glob",
  "serde_yaml",
