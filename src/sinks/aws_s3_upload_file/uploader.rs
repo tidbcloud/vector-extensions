@@ -17,7 +17,6 @@ const S3_MULTIPART_UPLOAD_MAX_CHUNKS: usize = 10000;
 pub struct S3Uploader {
     client: S3Client,
     options: S3Options,
-    etag_calculator: EtagCalculator,
 }
 
 pub struct UploadResponse {
@@ -27,51 +26,17 @@ pub struct UploadResponse {
 
 impl S3Uploader {
     pub fn new(client: S3Client, options: S3Options) -> Self {
-        Self {
-            client,
-            options,
-            etag_calculator: EtagCalculator::new(
-                S3_MULTIPART_UPLOAD_CHUNK_SIZE,
-                S3_MULTIPART_UPLOAD_MAX_CHUNKS,
-            ),
-        }
+        Self { client, options }
     }
 
     pub async fn upload(&mut self, upload_key: &UploadKey) -> io::Result<UploadResponse> {
         upload_key.ensure_still_valid_for_upload()?;
-        Ok(if self.need_upload(upload_key).await? {
-            UploadResponse {
-                count: 1,
-                events_byte_size: self.do_upload(upload_key).await?,
-            }
-        } else {
-            UploadResponse {
-                count: 0,
-                events_byte_size: 0,
-            }
+        // Write-only collectors cannot HeadObject: AWS authorizes HEAD as s3:GetObject.
+        // Local checkpoints still skip recently uploaded files on this agent.
+        Ok(UploadResponse {
+            count: 1,
+            events_byte_size: self.do_upload(upload_key).await?,
         })
-    }
-
-    async fn need_upload(&mut self, upload_key: &UploadKey) -> io::Result<bool> {
-        if let Some(object_etag) = self.fetch_object_etag(upload_key).await {
-            let etag = self.etag_calculator.file(&upload_key.filename).await?;
-            if etag == object_etag {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    async fn fetch_object_etag(&self, upload_key: &UploadKey) -> Option<String> {
-        self.client
-            .head_object()
-            .bucket(&upload_key.bucket)
-            .key(&upload_key.object_key)
-            .send()
-            .await
-            .map(|res| res.e_tag)
-            .ok()
-            .flatten()
     }
 
     async fn do_upload(&mut self, upload_key: &UploadKey) -> io::Result<usize> {

@@ -161,8 +161,10 @@ impl S3UploadFileConfig {
         Ok(VectorSink::from_event_streamsink(sink))
     }
 
-    pub fn build_healthcheck(&self, client: S3Client) -> vector::Result<Healthcheck> {
-        s3_common::config::build_healthcheck(self.bucket.clone(), client)
+    pub fn build_healthcheck(&self, _client: S3Client) -> vector::Result<Healthcheck> {
+        // HeadBucket requires s3:ListBucket. Write-only IAM verifies the bucket on first PutObject.
+        let healthcheck = Box::pin(async move { Ok(()) });
+        Ok(healthcheck)
     }
 
     pub async fn create_service(&self, proxy: &ProxyConfig) -> vector::Result<S3Service> {

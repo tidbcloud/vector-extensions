@@ -2,13 +2,13 @@
 
 ## Overview
 
-The AWS S3 Upload File sink uploads files to AWS S3, supporting batch uploads, retry logic, and ETag verification for data integrity.
+The AWS S3 Upload File sink uploads files to AWS S3 with write-only object permissions. Duplicate uploads on the same agent are skipped by the local checkpoint; the sink does not HeadObject.
 
 ## Purpose
 
 - Upload files to AWS S3
 - Support batch file operations
-- Ensure data integrity with ETag verification
+- Upload with PutObject / multipart using write-only credentials
 - Handle large file uploads efficiently
 
 ## Architecture
@@ -19,7 +19,7 @@ The AWS S3 Upload File sink uploads files to AWS S3, supporting batch uploads, r
 AWS S3 Upload File Sink
 ├── Processor          # Main processing logic
 ├── Uploader           # S3 upload operations
-└── ETag Calculator    # ETag calculation for verification
+└── ETag Calculator    # Content-MD5 for PutObject / UploadPart
 ```
 
 ### Data Flow
@@ -52,10 +52,9 @@ pub struct AwsS3UploadFileConfig {
 
 1. **Event Reception**: Receive Vector events
 2. **File Creation**: Create files from events
-3. **ETag Calculation**: Calculate ETag for verification
-4. **S3 Upload**: Upload files to S3
-5. **Verification**: Verify upload with ETag
-6. **Cleanup**: Clean up temporary files
+3. **S3 Upload**: Upload files to S3 without reading existing objects
+4. **Checkpoint**: Record the local upload so the same agent does not immediately re-upload
+5. **Cleanup**: Clean up temporary files
 
 ## Features
 
@@ -65,11 +64,11 @@ pub struct AwsS3UploadFileConfig {
 - Configurable batch size
 - Efficient resource usage
 
-### ETag Verification
+### Write-only uploads
 
-- Calculate ETag before upload
-- Verify after upload
-- Ensure data integrity
+- Do not call HeadObject or GetObject
+- Startup healthcheck does not call HeadBucket
+- Content-MD5 is still sent with PutObject / UploadPart
 
 ### Retry Logic
 
@@ -87,7 +86,6 @@ pub struct AwsS3UploadFileConfig {
 
 - **Upload Failures**: Retry with backoff
 - **Network Errors**: Retry with exponential backoff
-- **Verification Failures**: Re-upload on mismatch
 
 ## Performance Considerations
 

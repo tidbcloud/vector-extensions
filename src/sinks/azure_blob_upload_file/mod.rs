@@ -128,9 +128,9 @@ impl SinkConfig for AzureBlobUploadFileConfig {
             self.container_name.clone(),
             self.endpoint.clone(),
         )?;
-        let sink = self.build_sink(client.clone(), cx)?;
-        let healthcheck =
-            azure_common::config::build_healthcheck(self.container_name.clone(), client.clone())?;
+        let sink = self.build_sink(client, cx)?;
+        // get_properties requires blob read. Write-only IAM verifies the container on first upload.
+        let healthcheck = Box::pin(async move { Ok(()) });
         Ok((sink, healthcheck))
     }
 

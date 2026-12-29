@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Azure Blob Upload File sink uploads files to Azure Blob Storage, supporting batch uploads and retry logic for reliable file operations.
+The Azure Blob Upload File sink uploads files to Azure Blob Storage with write-only blob permissions. Duplicate uploads on the same agent are skipped by the local checkpoint; the sink does not read blob properties.
 
 ## Purpose
 
@@ -50,8 +50,8 @@ pub struct AzureBlobUploadFileConfig {
 
 1. **Event Reception**: Receive Vector events
 2. **File Creation**: Create files from events
-3. **Azure Upload**: Upload files to Azure Blob Storage
-4. **Verification**: Verify upload success
+3. **Azure Upload**: Upload files to Azure Blob Storage without reading existing blobs
+4. **Checkpoint**: Record the local upload so the same agent does not immediately re-upload
 5. **Cleanup**: Clean up temporary files
 
 ## Features

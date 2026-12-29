@@ -7,9 +7,7 @@ use vector::{
     config::{GenerateConfig, SinkConfig, SinkContext},
     gcp::{GcpAuthConfig, GcpAuthenticator},
     http::HttpClient,
-    sinks::gcs_common::config::{
-        build_healthcheck, default_endpoint, GcsPredefinedAcl, GcsStorageClass,
-    },
+    sinks::gcs_common::config::{GcsPredefinedAcl, GcsStorageClass},
     sinks::Healthcheck,
 };
 use vector_config::NamedComponent;
@@ -115,12 +113,8 @@ impl SinkConfig for GcsUploadFileSinkConfig {
         let auth = self.auth.build(Scope::DevStorageReadWrite).await?;
         let tls = TlsSettings::from_options(self.tls.as_ref())?;
         let client = HttpClient::new(tls, cx.proxy())?;
-        let healthcheck = build_healthcheck(
-            self.bucket.clone(),
-            client.clone(),
-            format!("{}/{}", default_endpoint(), self.bucket),
-            auth.clone(),
-        )?;
+        // HEAD bucket requires storage.objects.list/get. Write-only IAM verifies on first upload.
+        let healthcheck = Box::pin(async move { Ok(()) });
         auth.spawn_regenerate_token();
         let sink = self.build_sink(client, self.bucket.clone(), auth, cx)?;
 

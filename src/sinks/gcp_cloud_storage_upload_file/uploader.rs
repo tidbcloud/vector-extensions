@@ -45,74 +45,18 @@ impl GCSUploader {
 
     pub async fn upload(&mut self, upload_key: &UploadKey) -> io::Result<UploadResponse> {
         upload_key.ensure_still_valid_for_upload()?;
-        Ok(if self.need_upload(upload_key).await? {
-            UploadResponse {
-                count: 1,
-                events_byte_size: self.do_upload(upload_key).await?,
-            }
-        } else {
-            UploadResponse {
-                count: 0,
-                events_byte_size: 0,
-            }
+        // Write-only collectors cannot HEAD object metadata before upload.
+        // Local checkpoints still skip recently uploaded files on this agent.
+        Ok(UploadResponse {
+            count: 1,
+            events_byte_size: self.do_upload(upload_key).await?,
         })
-    }
-
-    async fn need_upload(&mut self, upload_key: &UploadKey) -> io::Result<bool> {
-        if let Some(object_hash) = self.fetch_md5_hash(upload_key).await {
-            let file_hash = self.calculate_file_md5_hash(&upload_key.filename).await?;
-            Ok(object_hash != file_hash)
-        } else {
-            Ok(true)
-        }
     }
 
     async fn do_upload(&mut self, upload_key: &UploadKey) -> io::Result<usize> {
         let session_uri = self.create_resumable_upload(upload_key).await?;
         self.resumable_upload(&session_uri, &upload_key.filename)
             .await
-    }
-
-    async fn fetch_md5_hash(&mut self, upload_key: &UploadKey) -> Option<String> {
-        let uri = format!(
-            "{}/{}/{}",
-            default_endpoint(),
-            upload_key.bucket,
-            upload_key.object_key
-        )
-        .parse::<Uri>()
-        .unwrap();
-
-        let mut builder = Request::head(uri);
-        let headers = builder.headers_mut().unwrap();
-        self.request_settings.clone().apply(headers);
-
-        let mut http_request = builder.body(Body::empty()).unwrap();
-        self.auth.apply(&mut http_request);
-
-        let resp = self.client.call(http_request).await.ok()?;
-        for v in resp.headers().get_all("x-goog-hash") {
-            let value_str = v.to_str().ok()?;
-            if let Some((_, hash)) = value_str.split_once("md5=") {
-                return Some(hash.to_string());
-            }
-        }
-        None
-    }
-
-    async fn calculate_file_md5_hash(&self, filename: &str) -> io::Result<String> {
-        let mut file = File::open(filename).await?;
-        let mut hasher = Md5::new();
-        let mut buffer = [0; 8096];
-        loop {
-            let n = file.read(&mut buffer).await?;
-            if n == 0 {
-                break;
-            }
-            hasher.update(&buffer[..n]);
-        }
-        let res = hasher.finalize();
-        Ok(base64::prelude::BASE64_STANDARD.encode(&res[..]))
     }
 
     async fn create_resumable_upload(&mut self, upload_key: &UploadKey) -> io::Result<Uri> {
