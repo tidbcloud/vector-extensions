@@ -2,7 +2,7 @@
 
 ## Overview
 
-The GCP Cloud Storage Upload File sink uploads files to Google Cloud Storage, supporting batch uploads and retry logic for reliable file operations.
+The GCP Cloud Storage Upload File sink uploads files to Google Cloud Storage with write-only object permissions. Duplicate uploads on the same agent are skipped by the local checkpoint; the sink does not HEAD object metadata.
 
 ## Purpose
 
@@ -50,8 +50,8 @@ pub struct GcpCloudStorageUploadFileConfig {
 
 1. **Event Reception**: Receive Vector events
 2. **File Creation**: Create files from events
-3. **GCS Upload**: Upload files to Google Cloud Storage
-4. **Verification**: Verify upload success
+3. **GCS Upload**: Upload files to Google Cloud Storage without reading existing objects
+4. **Checkpoint**: Record the local upload so the same agent does not immediately re-upload
 5. **Cleanup**: Clean up temporary files
 
 ## Features

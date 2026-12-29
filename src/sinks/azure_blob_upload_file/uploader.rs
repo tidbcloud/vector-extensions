@@ -27,29 +27,12 @@ impl AzureBlobUploader {
 
     pub async fn upload(&mut self, upload_key: &UploadKey) -> io::Result<UploadResponse> {
         upload_key.ensure_still_valid_for_upload()?;
-        Ok(if self.need_upload(upload_key).await? {
-            UploadResponse {
-                count: 1,
-                events_byte_size: self.do_upload(upload_key).await?,
-            }
-        } else {
-            UploadResponse {
-                count: 0,
-                events_byte_size: 0,
-            }
+        // Write-only collectors cannot read blob properties before upload.
+        // Local checkpoints still skip recently uploaded files on this agent.
+        Ok(UploadResponse {
+            count: 1,
+            events_byte_size: self.do_upload(upload_key).await?,
         })
-    }
-
-    async fn need_upload(&self, upload_key: &UploadKey) -> io::Result<bool> {
-        match self
-            .client
-            .blob_client(&upload_key.object_key)
-            .get_properties()
-            .await
-        {
-            Err(_) => Ok(true),
-            Ok(_) => Ok(false),
-        }
     }
 
     async fn do_upload(&self, upload_key: &UploadKey) -> io::Result<usize> {
