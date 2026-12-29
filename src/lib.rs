@@ -9,6 +9,7 @@ extern crate tracing;
 pub mod common;
 pub mod sinks;
 pub mod sources;
+pub mod transforms;
 pub mod utils;
 
 // Re-export commonly used types for testing

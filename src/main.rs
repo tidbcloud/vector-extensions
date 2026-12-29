@@ -8,6 +8,7 @@ use vector::{app::Application, extra_context::ExtraContext};
 mod common;
 mod sinks;
 mod sources;
+mod transforms;
 mod utils;
 
 #[cfg(unix)]
