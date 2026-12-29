@@ -845,6 +845,7 @@ mod tests {
                 Some(&KeyspaceRoute {
                     org_id: "1369847559692509642".to_string(),
                     cluster_id: "10110362358366286743".to_string(),
+                    project_id: None,
                 }),
             )
             .expect("safe route should build path");
@@ -878,6 +879,7 @@ mod tests {
                 Some(&KeyspaceRoute {
                     org_id: "30018".to_string(),
                     cluster_id: "101".to_string(),
+                    project_id: None,
                 }),
             )
             .expect("safe route should build path");
@@ -911,6 +913,7 @@ mod tests {
                 Some(&KeyspaceRoute {
                     org_id: "../evil".to_string(),
                     cluster_id: "101".to_string(),
+                    project_id: None,
                 }),
             )
             .is_none());

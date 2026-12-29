@@ -35,11 +35,14 @@ pub fn route_resolution_retry_delay(retry_count: usize) -> Duration {
 
 const ORG_ID_KEYS: &[&str] = &["serverless_tenant_id"];
 const CLUSTER_ID_KEYS: &[&str] = &["serverless_cluster_id"];
+const PROJECT_ID_KEYS: &[&str] = &["serverless_project_id"];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct KeyspaceRoute {
     pub org_id: String,
     pub cluster_id: String,
+    /// Present when PD keyspace config includes `serverless_project_id`.
+    pub project_id: Option<String>,
 }
 
 // Path segments use the exact prefixes `org=` and `cluster=` as a convention.
@@ -344,9 +347,14 @@ fn extract_route_from_config(config: &HashMap<String, String>) -> Option<Keyspac
         return None;
     }
 
+    let project_id = find_config_value(config, PROJECT_ID_KEYS)
+        .filter(|value| is_safe_path_segment(value))
+        .map(str::to_string);
+
     Some(KeyspaceRoute {
         org_id: org_id.to_string(),
         cluster_id: cluster_id.to_string(),
+        project_id,
     })
 }
 
@@ -393,7 +401,13 @@ mod tests {
             Some(KeyspaceRoute {
                 org_id: "30018".to_string(),
                 cluster_id: "10155668891296301432".to_string(),
+                project_id: None,
             })
+        );
+        serverless_config.insert("serverless_project_id".to_string(), "42".to_string());
+        assert_eq!(
+            extract_route_from_config(&serverless_config).and_then(|route| route.project_id),
+            Some("42".to_string())
         );
     }
 
@@ -454,6 +468,7 @@ mod tests {
             &KeyspaceRoute {
                 org_id: "30018".to_string(),
                 cluster_id: "10155668891296301432".to_string(),
+                project_id: None,
             },
         );
 
@@ -474,6 +489,7 @@ mod tests {
             &KeyspaceRoute {
                 org_id: "../other".to_string(),
                 cluster_id: "10155668891296301432".to_string(),
+                project_id: None,
             },
         )
         .is_none());
@@ -482,6 +498,7 @@ mod tests {
             &KeyspaceRoute {
                 org_id: "30018".to_string(),
                 cluster_id: "a/b".to_string(),
+                project_id: None,
             },
         )
         .is_none());
@@ -537,6 +554,7 @@ mod tests {
             Some(KeyspaceRoute {
                 org_id: "30018".to_string(),
                 cluster_id: "10762701230946915645".to_string(),
+                project_id: None,
             })
         );
         assert_eq!(second, first);
